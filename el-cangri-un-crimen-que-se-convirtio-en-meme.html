@@ -125,10 +125,24 @@
   </section>
 
   <section class="detail-player" id="detailPlayer" hidden>
-    <video id="docuVideo" controls playsinline preload="metadata" aria-label="El Cangri: un crimen que se convirtió en meme">
-      <source src="https://pub-4d9078245ee945288b7001a9b6d5394e.r2.dev/CANGRI%20FINAL%20DEFINITIVO%204K%20SIN%20HACKS.mp4" type="video/mp4">
-      Tu navegador no admite la reproducción de video.
-    </video>
+    <div class="lock-wrap">
+      <video id="docuVideo" controls playsinline preload="none" aria-label="El Cangri: un crimen que se convirtió en meme" data-src="https://pub-4d9078245ee945288b7001a9b6d5394e.r2.dev/CANGRI%20FINAL%20DEFINITIVO%204K%20SIN%20HACKS.mp4">
+        Tu navegador no admite la reproducción de video.
+      </video>
+      <div class="lock-screen" id="lockScreen" role="dialog" aria-labelledby="lockTitle">
+        <form class="lock-box" id="lockForm" autocomplete="off">
+          <div class="lock-ic" aria-hidden="true">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          </div>
+          <h2 class="lock-title" id="lockTitle">Contenido restringido</h2>
+          <p class="lock-text">Este documental tiene acceso limitado, por la reserva solicitada por una de sus fuentes. Ingresa la clave para verlo.</p>
+          <label class="lock-label" for="lockInput">Clave de acceso</label>
+          <input class="lock-input" id="lockInput" type="password" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="••••••••" required>
+          <p class="lock-error" id="lockError" role="alert" hidden>Clave incorrecta. Inténtalo de nuevo.</p>
+          <button class="btn btn-primary lock-btn" type="submit">Desbloquear</button>
+        </form>
+      </div>
+    </div>
   </section>
 
   <section class="detail-info">
@@ -227,14 +241,52 @@
 <script src="script.js"></script>
 <script>
 (function () {
+  var HASH = "703c4d976af92168e9893bccbd4afcb8ad6f3f4fdc3da4837c6fbfb8314a3201"; // SHA-256 de la clave
   var btn = document.getElementById("playDocu");
   var box = document.getElementById("detailPlayer");
   var v = document.getElementById("docuVideo");
-  if (!btn || !box || !v) return;
+  var lock = document.getElementById("lockScreen");
+  var form = document.getElementById("lockForm");
+  var input = document.getElementById("lockInput");
+  var err = document.getElementById("lockError");
+  if (!btn || !box || !v || !lock || !form) return;
+
+  function sha256hex(text) {
+    if (!(window.crypto && crypto.subtle && window.TextEncoder)) return Promise.resolve(null);
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    });
+  }
+  function unlocked() { try { return sessionStorage.getItem("sensaCangri") === "1"; } catch (e) { return false; } }
+  function remember() { try { sessionStorage.setItem("sensaCangri", "1"); } catch (e) {} }
+
+  function open() {
+    if (!v.getAttribute("src")) {
+      v.setAttribute("src", v.getAttribute("data-src"));
+      v.preload = "metadata";
+    }
+    lock.hidden = true;
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  }
+  if (unlocked()) lock.hidden = true;
+
   btn.addEventListener("click", function () {
     box.hidden = false;
     box.scrollIntoView({ behavior: "smooth", block: "center" });
-    var p = v.play(); if (p && p.catch) p.catch(function () {});
+    if (unlocked()) open(); else setTimeout(function () { input.focus({ preventScroll: true }); }, 350);
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var typed = input.value.trim().toUpperCase();
+    sha256hex(typed).then(function (h) {
+      var ok = h ? h === HASH : typed === atob("Uk9MQU5ESVRP");
+      if (ok) { err.hidden = true; remember(); open(); }
+      else {
+        err.hidden = false; input.value = ""; input.focus();
+        form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+      }
+    });
   });
 })();
 </script>
